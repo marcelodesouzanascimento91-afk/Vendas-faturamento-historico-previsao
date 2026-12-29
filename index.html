@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendas e faturamento 2022 a 2027 (dados fictícios)</title>
+<meta name="description" content="Dashboard de vendas, faturamento e devoluções de uma indústria cerâmica fictícia, de 2022 a 2026, com correção pelo IPCA e projeção de 2027 em três cenários.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f5f7fa;--card:#ffffff;--ink:#16202c;--mute:#5b6878;--grid:#e3e8ef;--line:#d7dee8;--v:#1d5c7c;--f:#c8642b;--d:#a33b3b;--ok:#2e7d4f;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0f151d;--card:#17202b;--ink:#e8edf3;--mute:#9aa8b8;--grid:#263242;--line:#2a3646;--v:#7fc4e6;--f:#f0a277;--d:#e58f8f;--ok:#7fd1a2;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.6rem;margin:0}
+.sub{color:var(--mute);margin:4px 0 16px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi .l{color:var(--mute);font-size:.88rem}
+.kpi .v{font-size:1.55rem;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi .s{color:var(--mute);font-size:.85rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 16px 12px;min-width:0}
+.card.full{grid-column:1/-1}
+.card h2{font-size:1.05rem;margin:0 0 2px}
+.hint{color:var(--mute);font-size:.88rem;margin:0 0 10px}
+.chart{position:relative;height:300px}
+.tog{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:4px 0 10px}
+.tog button{background:transparent;color:var(--ink);border:0;padding:7px 14px;font:inherit;cursor:pointer}
+.tog button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.ipca{margin:8px 0 0;font-weight:600;color:var(--ok)}
+.note{color:var(--mute);font-size:.86rem;margin-top:14px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}.chart{height:260px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Vendas e faturamento, 2022 a 2026, com projeção para 2027</h1>
+      <p class="sub">Indústria cerâmica fictícia · valores em R$ milhões · dezembro de 2026 fechado</p>
+    </div>
+    <div class="tog"><button id="theme" type="button" aria-pressed="true">Modo claro</button></div>
+  </div>
+
+  <section class="kpis" aria-label="Indicadores principais">
+    <div class="kpi"><div class="l">Vendas 2026</div><div class="v" id="k1"></div><div class="s" id="k1s"></div></div>
+    <div class="kpi"><div class="l">Faturamento 2026</div><div class="v" id="k2"></div><div class="s" id="k2s"></div></div>
+    <div class="kpi"><div class="l">Vendas 2027, cenário base</div><div class="v" id="k3"></div><div class="s" id="k3s"></div></div>
+    <div class="kpi"><div class="l">Faturamento 2027, cenário base</div><div class="v" id="k4"></div><div class="s" id="k4s"></div></div>
+  </section>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="t1">
+      <h2 id="t1">1. Vendas, faturamento e devoluções por ano</h2>
+      <p class="hint">Valores nominais. Devoluções em vermelho, em escala própria.</p>
+      <div class="chart"><canvas id="c1" role="img" aria-label="Barras anuais de vendas, faturamento e devoluções de 2022 a 2026"></canvas></div>
+    </section>
+
+    <section class="card" aria-labelledby="t2">
+      <h2 id="t2">2. Faturamento corrigido pelo IPCA</h2>
+      <p class="hint">Preços de dezembro de 2026. Cada ano usa o IPCA acumulado até 2026.</p>
+      <div class="chart"><canvas id="c2" role="img" aria-label="Barras do faturamento de cada ano em preços de dezembro de 2026"></canvas></div>
+      <p class="ipca" id="ipcaInfo"></p>
+    </section>
+
+    <section class="card full" aria-labelledby="t3">
+      <h2 id="t3">3. Vendas e faturamento por mês, 2022 a 2026</h2>
+      <p class="hint">Uma linha por ano, com 2026 em destaque. A faixa sombreada mostra o mínimo e o máximo de 2022 a 2025 em cada mês.</p>
+      <div class="tog" role="group" aria-label="Escolher métrica do histórico mensal">
+        <button id="hv" aria-pressed="true">Vendas</button>
+        <button id="hf" aria-pressed="false">Faturamento</button>
+      </div>
+      <div class="chart" style="height:340px"><canvas id="c3" role="img" aria-label="Linhas mensais de vendas ou faturamento por ano, de 2022 a 2026"></canvas></div>
+    </section>
+
+    <section class="card full" aria-labelledby="t4">
+      <h2 id="t4">4. Projeção mensal de 2027</h2>
+      <p class="hint">Barras: cenário base mês a mês. Linhas: conservador e desafiador. Tracejado: devoluções do cenário base. Valores líquidos de devoluções, exceto na aba Devoluções.</p>
+      <div class="tog" role="group" aria-label="Escolher métrica da projeção">
+        <button id="pv" aria-pressed="true">Vendas</button>
+        <button id="pf" aria-pressed="false">Faturamento</button>
+        <button id="pd" aria-pressed="false">Devoluções</button>
+      </div>
+      <div class="chart" style="height:340px"><canvas id="c4" role="img" aria-label="Barras e linhas mensais da projeção de 2027 nos três cenários"></canvas></div>
+    </section>
+  </div>
+
+  <p class="note">
+    Dados fictícios. Taxa de devolução = devoluções ÷ vendas de cada ano. Conservador usa a maior taxa anual (3,53%),
+    base a média ponderada de 2022 a 2026 (2,26%) e desafiador a menor (1,39%). A projeção anual usa a média
+    de dois métodos: tendência linear e crescimento composto. O IPCA de 2026 é uma premissa ilustrativa.
+  </p>
+</main>
+
+<script>
+const D = {"anos": ["2022", "2023", "2024", "2025", "2026"], "meses": ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"], "vendas": [88.02, 89.83, 102.97, 113.49, 114.48], "faturamento": [86.06, 87.66, 100.67, 110.69, 111.9], "devolucoes": [1.76, 1.25, 1.55, 2.88, 4.05], "faturamento_real": [108.79, 104.74, 114.98, 120.6, 116.93], "ipca_acumulado": 0.26409271841388926, "taxas": {"conservador": 0.03534969236451051, "base": 0.02258470534846057, "desafiador": 0.013922292861060503}, "historico": {"vendas": {"2022": [5.36, 5.94, 7.37, 6.87, 7.24, 7.28, 7.87, 7.7, 8.57, 8.44, 8.01, 7.37], "2023": [5.2, 6.21, 7.56, 7.34, 7.79, 7.15, 7.86, 8.26, 8.29, 8.79, 7.68, 7.7], "2024": [6.28, 7.3, 8.44, 8.08, 8.82, 8.45, 9.14, 9.25, 9.99, 9.41, 9.0, 8.82], "2025": [6.71, 7.66, 10.11, 9.17, 9.97, 8.79, 9.69, 10.17, 10.63, 10.92, 10.42, 9.26], "2026": [6.66, 7.96, 9.94, 9.02, 9.64, 8.94, 9.65, 9.85, 11.13, 11.13, 10.56, 10.0]}, "faturamento": {"2022": [5.27, 5.81, 7.18, 6.69, 7.12, 7.17, 7.68, 7.52, 8.39, 8.2, 7.86, 7.19], "2023": [5.1, 6.06, 7.37, 7.23, 7.66, 7.02, 7.66, 7.98, 8.04, 8.57, 7.42, 7.54], "2024": [6.18, 7.17, 8.23, 7.81, 8.63, 8.31, 8.96, 9.1, 9.7, 9.16, 8.83, 8.6], "2025": [6.53, 7.42, 9.94, 8.86, 9.73, 8.63, 9.44, 9.97, 10.3, 10.69, 10.24, 8.96], "2026": [6.46, 7.83, 9.77, 8.82, 9.38, 8.77, 9.48, 9.64, 10.95, 10.81, 10.22, 9.77]}}, "projecao": {"vendas": {"conservador": {"liquido": [6.96, 8.17, 10.08, 9.43, 10.15, 9.35, 10.2, 10.54, 11.21, 11.28, 10.52, 10.03], "bruto": [7.22, 8.47, 10.45, 9.77, 10.52, 9.69, 10.57, 10.93, 11.62, 11.7, 10.91, 10.4], "devolucao": [0.26, 0.3, 0.37, 0.35, 0.37, 0.34, 0.37, 0.39, 0.41, 0.41, 0.39, 0.37]}, "base": {"liquido": [7.13, 8.36, 10.32, 9.65, 10.39, 9.57, 10.44, 10.79, 11.47, 11.55, 10.77, 10.27], "bruto": [7.29, 8.55, 10.56, 9.87, 10.63, 9.79, 10.68, 11.04, 11.74, 11.81, 11.02, 10.51], "devolucao": [0.16, 0.19, 0.24, 0.22, 0.24, 0.22, 0.24, 0.25, 0.27, 0.27, 0.25, 0.24]}, "desafiador": {"liquido": [7.26, 8.52, 10.52, 9.83, 10.59, 9.75, 10.64, 10.99, 11.69, 11.77, 10.98, 10.46], "bruto": [7.36, 8.64, 10.66, 9.97, 10.74, 9.89, 10.79, 11.15, 11.85, 11.93, 11.13, 10.61], "devolucao": [0.1, 0.12, 0.15, 0.14, 0.15, 0.14, 0.15, 0.16, 0.17, 0.17, 0.15, 0.15]}, "total": {"conservador": 122.25, "base": 123.49, "desafiador": 124.73}}, "faturamento": {"conservador": {"liquido": [6.81, 7.99, 9.88, 9.19, 9.93, 9.19, 9.98, 10.3, 10.92, 11.01, 10.27, 9.79], "bruto": [7.06, 8.29, 10.24, 9.52, 10.3, 9.53, 10.35, 10.68, 11.32, 11.41, 10.64, 10.15], "devolucao": [0.25, 0.29, 0.36, 0.34, 0.36, 0.34, 0.37, 0.38, 0.4, 0.4, 0.38, 0.36]}, "base": {"liquido": [6.97, 8.18, 10.11, 9.4, 10.16, 9.4, 10.21, 10.54, 11.17, 11.26, 10.5, 10.01], "bruto": [7.13, 8.37, 10.34, 9.62, 10.4, 9.62, 10.45, 10.79, 11.43, 11.52, 10.75, 10.25], "devolucao": [0.16, 0.19, 0.23, 0.22, 0.23, 0.22, 0.24, 0.24, 0.26, 0.26, 0.24, 0.23]}, "desafiador": {"liquido": [7.09, 8.33, 10.29, 9.57, 10.35, 9.58, 10.4, 10.74, 11.38, 11.47, 10.7, 10.2], "bruto": [7.19, 8.45, 10.44, 9.71, 10.5, 9.71, 10.55, 10.89, 11.54, 11.63, 10.85, 10.34], "devolucao": [0.1, 0.12, 0.15, 0.14, 0.15, 0.14, 0.15, 0.15, 0.16, 0.16, 0.15, 0.14]}, "total": {"conservador": 119.49, "base": 120.65, "desafiador": 121.81}}}};
+const PASTEL = ['#9fb3cf', '#a9cba3', '#dcc08f', '#c4a6cc'];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = v => v.toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+let c1, c2, c3, c4, metricaHist = 'vendas', metricaProj = 'vendas';
+
+function opcoes(extra) {
+  const ink = css('--mute'), grid = css('--grid');
+  return Object.assign({responsive: true, maintainAspectRatio: false,
+    plugins: {legend: {labels: {color: css('--ink')}}, tooltip: {callbacks: {label: c => c.dataset.label + ': R$ ' + fmt(c.parsed.y) + ' mi'}}},
+    scales: {x: {ticks: {color: ink}, grid: {color: grid}}, y: {ticks: {color: ink, callback: v => fmt(v)}, grid: {color: grid}, beginAtZero: true}}}, extra || {});
+}
+
+function fator() { return D.faturamento_real.map((r, i) => r); }
+
+function graficoAnual() {
+  c1 = new Chart(document.getElementById('c1'), {type: 'bar', data: {labels: D.anos, datasets: [
+    {label: 'Vendas', data: D.vendas, backgroundColor: rgba(css('--v'), 0.55), borderColor: css('--v'), borderWidth: 1.5},
+    {label: 'Faturamento', data: D.faturamento, backgroundColor: rgba(css('--f'), 0.55), borderColor: css('--f'), borderWidth: 1.5},
+    {label: 'Devoluções', data: D.devolucoes, backgroundColor: rgba(css('--d'), 0.7), borderColor: css('--d'), borderWidth: 1.5}
+  ]}, options: opcoes()});
+  c2 = new Chart(document.getElementById('c2'), {type: 'bar', data: {labels: D.anos, datasets: [
+    {label: 'Faturamento corrigido', data: D.faturamento_real, backgroundColor: rgba(css('--f'), 0.55), borderColor: css('--f'), borderWidth: 1.5}
+  ]}, options: opcoes({plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => 'R$ ' + fmt(c.parsed.y) + ' mi'}}}})});
+}
+
+function graficoHistorico() {
+  const serie = D.historico[metricaHist];
+  const hist = ['2022', '2023', '2024', '2025'];
+  const cor = css(metricaHist === 'vendas' ? '--v' : '--f');
+  const mn = D.meses.map((_, i) => Math.min(...hist.map(a => serie[a][i])));
+  const mx = D.meses.map((_, i) => Math.max(...hist.map(a => serie[a][i])));
+  const ds = [
+    {label: 'mín 2022–2025', _oculto: true, data: mn, borderWidth: 0, pointRadius: 0, fill: false},
+    {label: 'Faixa 2022–2025', data: mx, borderWidth: 0, pointRadius: 0, fill: '-1', backgroundColor: rgba(cor, 0.13)},
+    ...hist.map((a, i) => ({label: a, data: serie[a], borderColor: PASTEL[i], backgroundColor: PASTEL[i], borderWidth: 2.5, pointRadius: 3, tension: 0.3})),
+    {label: '2026', data: serie['2026'], borderColor: cor, backgroundColor: cor, borderWidth: 4, pointRadius: 5, tension: 0.3}
+  ];
+  if (c3) c3.destroy();
+  c3 = new Chart(document.getElementById('c3'), {type: 'line', data: {labels: D.meses, datasets: ds},
+    options: opcoes({interaction: {mode: 'index', intersect: false},
+      plugins: {legend: {labels: {color: css('--ink'), filter: item => !ds[item.datasetIndex]._oculto}},
+        tooltip: {filter: i => !i.dataset._oculto, callbacks: {label: c => c.dataset.label + ': R$ ' + fmt(c.parsed.y) + ' mi'}}}})});
+}
+
+function graficoProjecao() {
+  const p = D.projecao[metricaProj === 'devolucoes' ? 'vendas' : metricaProj];
+  const cor = css(metricaProj === 'faturamento' ? '--f' : '--v');
+  const devolucoes = metricaProj === 'devolucoes';
+  const ds = devolucoes ? [
+    {label: 'Devoluções, conservador', type: 'line', data: p.conservador.devolucao, borderColor: css('--mute'), borderWidth: 2, pointRadius: 2, tension: 0.25},
+    {label: 'Devoluções, base', type: 'bar', data: p.base.devolucao, backgroundColor: rgba(css('--d'), 0.55), borderColor: css('--d'), borderWidth: 1},
+    {label: 'Devoluções, desafiador', type: 'line', data: p.desafiador.devolucao, borderColor: css('--ok'), borderWidth: 2, pointRadius: 2, tension: 0.25}
+  ] : [
+    {label: 'Base (barras)', type: 'bar', data: p.base.liquido, backgroundColor: rgba(cor, 0.4), borderColor: cor, borderWidth: 1},
+    {label: 'Conservador', data: p.conservador.liquido, borderColor: css('--mute'), backgroundColor: css('--mute'), borderWidth: 2, tension: 0.25, pointRadius: 2},
+    {label: 'Base', data: p.base.liquido, borderColor: cor, backgroundColor: cor, borderWidth: 3, tension: 0.25, pointRadius: 3},
+    {label: 'Desafiador', data: p.desafiador.liquido, borderColor: css('--ok'), backgroundColor: css('--ok'), borderWidth: 2, tension: 0.25, pointRadius: 2},
+    {label: 'Devoluções (base)', data: p.base.devolucao, borderColor: css('--d'), backgroundColor: css('--d'), borderWidth: 2, borderDash: [6, 4], tension: 0.25, pointRadius: 0}
+  ];
+  if (c4) c4.destroy();
+  c4 = new Chart(document.getElementById('c4'), {type: 'bar', data: {labels: D.meses, datasets: ds}, options: opcoes()});
+}
+
+function marcar(ids, ativo) {
+  ids.forEach(([id, valor]) => document.getElementById(id).setAttribute('aria-pressed', valor === ativo ? 'true' : 'false'));
+}
+
+function kpis() {
+  const t = D.projecao.vendas.total, f = D.projecao.faturamento.total;
+  const n = D.anos.length - 1;
+  document.getElementById('k1').textContent = 'R$ ' + fmt(D.vendas[n]) + ' mi';
+  document.getElementById('k1s').textContent = 'Em 2025: R$ ' + fmt(D.vendas[n - 1]) + ' mi';
+  document.getElementById('k2').textContent = 'R$ ' + fmt(D.faturamento[n]) + ' mi';
+  document.getElementById('k2s').textContent = 'Em 2025: R$ ' + fmt(D.faturamento[n - 1]) + ' mi';
+  const liqV = D.projecao.vendas.base.liquido.reduce((a, b) => a + b, 0);
+  const liqF = D.projecao.faturamento.base.liquido.reduce((a, b) => a + b, 0);
+  document.getElementById('k3').textContent = 'R$ ' + fmt(t.base) + ' mi';
+  document.getElementById('k3s').textContent = 'Líquido de devoluções: R$ ' + fmt(liqV) + ' mi';
+  document.getElementById('k4').textContent = 'R$ ' + fmt(f.base) + ' mi';
+  document.getElementById('k4s').textContent = 'Líquido de devoluções: R$ ' + fmt(liqF) + ' mi';
+}
+
+function textoIpca() {
+  const n = D.anos.length - 1;
+  const nominal = D.faturamento[n] / D.faturamento[0] - 1;
+  const real = D.faturamento_real[n] / D.faturamento_real[0] - 1;
+  const pct = x => Math.round(x * 100) + '%';
+  document.getElementById('ipcaInfo').textContent =
+    'Faturamento real cresceu ' + pct(real) + ' de 2022 a 2026 (nominal +' + pct(nominal) +
+    ', IPCA acumulado +' + pct(D.ipca_acumulado) + ').';
+}
+
+function desenhar() {
+  [c1, c2, c3, c4].forEach(c => c && c.destroy());
+  graficoAnual(); graficoHistorico(); graficoProjecao();
+}
+
+document.getElementById('hv').addEventListener('click', () => { metricaHist = 'vendas'; marcar([['hv','vendas'],['hf','faturamento']], 'vendas'); graficoHistorico(); });
+document.getElementById('hf').addEventListener('click', () => { metricaHist = 'faturamento'; marcar([['hv','vendas'],['hf','faturamento']], 'faturamento'); graficoHistorico(); });
+document.getElementById('pv').addEventListener('click', () => { metricaProj = 'vendas'; marcar([['pv','vendas'],['pf','faturamento'],['pd','devolucoes']], 'vendas'); graficoProjecao(); });
+document.getElementById('pf').addEventListener('click', () => { metricaProj = 'faturamento'; marcar([['pv','vendas'],['pf','faturamento'],['pd','devolucoes']], 'faturamento'); graficoProjecao(); });
+document.getElementById('pd').addEventListener('click', () => { metricaProj = 'devolucoes'; marcar([['pv','vendas'],['pf','faturamento'],['pd','devolucoes']], 'devolucoes'); graficoProjecao(); });
+document.getElementById('theme').addEventListener('click', () => {
+  const escuro = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', escuro ? 'light' : 'dark');
+  const b = document.getElementById('theme');
+  b.textContent = escuro ? 'Modo escuro' : 'Modo claro';
+  b.setAttribute('aria-pressed', escuro ? 'false' : 'true');
+  desenhar();
+});
+
+kpis(); textoIpca(); desenhar();
+</script>
+</body>
+</html>
